@@ -42,9 +42,16 @@ function Run-LD([string[]]$Arguments) {
     [pscustomobject]@{ Code=$LASTEXITCODE; Text=($out -join [Environment]::NewLine) }
 }
 function Android([int]$Index,[string]$Cmd) {
-    $r = Run-LD @("adb","--index",[string]$Index,"--command",$Cmd)
-    if ($r.Code -ne 0) { throw $r.Text }
-    return $r.Text
+    if (-not $script:Adb) { throw "adb.exe not found beside ldconsole.exe." }
+    # LDPlayer index 0 uses emulator-5554; each following index advances by 2.
+    $port = 5554 + (2 * $Index)
+    $serial = "emulator-$port"
+    $shellCommand = $Cmd -replace '^\s*shell\s+',''
+    $out = @(& $script:Adb -s $serial shell $shellCommand 2>&1)
+    $code = $LASTEXITCODE
+    $message = ($out -join [Environment]::NewLine)
+    if ($code -ne 0) { throw ("ADB command failed for instance {0} ({1}):{2}{3}" -f $Index,$serial,[Environment]::NewLine,$message) }
+    return $message
 }
 function Get-Instances {
     $r = Run-LD @("list2")
@@ -141,7 +148,7 @@ function Disable-Packages {
     Info "Debloat" "Selected packages disabled. Select them and press Enable selected to restore."
 }
 function Enable-Packages {
-    $idx=$script:Target.SelectedIndex
+    $idx=Get-TargetInstanceIndex
     $selected=@($script:Packages.SelectedItems | ForEach-Object {$_.Tag} | Where-Object {$_.State -eq "Disabled"})
     if ($idx -lt 0 -or $selected.Count -eq 0) { Info "LD9 Lite" "Select disabled packages first."; return }
     foreach ($x in $selected) { [void](Android $idx ("shell pm enable " + $x.Package)) }
@@ -149,7 +156,7 @@ function Enable-Packages {
     Info "Restore" "Selected packages enabled again."
 }
 function Disable-Animations {
-    $idx=$script:Target.SelectedIndex
+    $idx=Get-TargetInstanceIndex
     if ($idx -lt 0) { return }
     $keys=@("window_animation_scale","transition_animation_scale","animator_duration_scale")
     $data=@{}
@@ -165,7 +172,7 @@ function Disable-Animations {
     Info "UI profile" "Android UI animations disabled. This does not increase game FPS; original values saved for restore."
 }
 function Restore-Animations {
-    $idx=$script:Target.SelectedIndex
+    $idx=Get-TargetInstanceIndex
     if ($idx -lt 0) {return}
     $file=Join-Path $script:BackupDir ("animations-{0}.json" -f $idx)
     if (-not (Test-Path $file)) {Info "Restore" "No animation backup for this instance.";return}
@@ -177,13 +184,18 @@ function Restore-Animations {
     Info "Restore" "Original animation values restored."
 }
 function Trim-Cache {
-    $idx=$script:Target.SelectedIndex
+    $idx=Get-TargetInstanceIndex
     if ($idx -lt 0) {return}
     $ok=[System.Windows.Forms.MessageBox]::Show("Android will trim app caches where possible. Apps may load more slowly next time. Continue?","Trim cache",[System.Windows.Forms.MessageBoxButtons]::YesNo,[System.Windows.Forms.MessageBoxIcon]::Warning)
     if ($ok -eq [System.Windows.Forms.DialogResult]::Yes) { [void](Android $idx "shell pm trim-caches 512M"); Info "Cache" "Cache trim command sent." }
 }
 
 $script:Console=Find-Console
+$script:Adb=$null
+if ($script:Console) {
+    $candidate=Join-Path (Split-Path -Parent $script:Console) "adb.exe"
+    if (Test-Path -LiteralPath $candidate -PathType Leaf) { $script:Adb=$candidate }
+}
 $form=New-Object System.Windows.Forms.Form
 $form.Text="LD9 Lite - Optimizer"
 $form.Size=New-Object System.Drawing.Size(930,690)
@@ -195,7 +207,7 @@ $head.Text="LD9 Lite"; $head.Font=New-Object System.Drawing.Font("Segoe UI",20,[
 $head.Location=New-Object System.Drawing.Point(18,12); $head.Size=New-Object System.Drawing.Size(250,38); $form.Controls.Add($head)
 $path=New-Object System.Windows.Forms.Label
 $path.Location=New-Object System.Drawing.Point(22,52); $path.Size=New-Object System.Drawing.Size(870,22)
-$path.Text=if ($script:Console) {"Engine: $script:Console"} else {"ldconsole.exe not found - install official LDPlayer 9"}
+$path.Text=if ($script:Console -and $script:Adb) {"Engine: $script:Console | ADB: $script:Adb"} elseif ($script:Console) {"Engine: $script:Console | adb.exe not found beside engine"} else {"ldconsole.exe not found - install official LDPlayer 9"}
 $form.Controls.Add($path)
 $tabs=New-Object System.Windows.Forms.TabControl
 $tabs.Location=New-Object System.Drawing.Point(18,82); $tabs.Size=New-Object System.Drawing.Size(880,520); $tabs.Anchor="Top,Bottom,Left,Right"; $form.Controls.Add($tabs)
