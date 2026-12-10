@@ -26,7 +26,8 @@ jobs:
             }
           }
           if ($errors.Count -gt 0) { exit 1 }
-          Write-Host "PowerShell syntax validation passed."
+          if (-not (Test-Path "Iniciar-LD9-Lite.bat")) { throw "Launcher missing" }
+          Write-Host "PowerShell syntax and launcher validation passed."
       - name: Package portable ZIP
         if: github.event_name != 'pull_request'
         shell: pwsh
