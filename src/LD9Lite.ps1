@@ -125,7 +125,9 @@ function Scan-Packages {
         foreach ($pkg in $all) {
             $type = if ($sys -contains $pkg) { "System" } elseif ($usr -contains $pkg) { "User" } else { "Unknown" }
             $state = if ($dis -contains $pkg) { "Disabled" } else { "Enabled" }
-            $hint = if ($pkg -match '(?i)facebook|analytics|adservice|recommend|gamecenter|browser|weather|video|music|store') { "Review" } else { "" }
+            $safeCategory = Get-SafeCleanupCategory $pkg
+            $reviewCategory = Get-ReviewCategory $pkg
+            $hint = if ($safeCategory) { "Safe: " + $safeCategory } elseif ($reviewCategory) { $reviewCategory } elseif ($pkg -match '(?i)browser|weather|store') { "Review manually" } else { "" }
             $v = New-Object System.Windows.Forms.ListViewItem($pkg)
             [void]$v.SubItems.Add($type); [void]$v.SubItems.Add($state); [void]$v.SubItems.Add($hint)
             $v.Tag = [pscustomobject]@{Package=$pkg;Type=$type;State=$state}
@@ -198,6 +200,145 @@ function Trim-Cache {
     if ($ok -eq [System.Windows.Forms.DialogResult]::Yes) { [void](Android $idx "shell pm trim-caches 512M"); Info "Cache" "Cache trim command sent." }
 }
 
+function Get-SafeCleanupCategory([string]$Package) {
+    $rules = @{
+        "com.android.gallery3d" = "Gallery"
+        "com.google.android.apps.photos" = "Google Photos"
+        "com.android.music" = "Music"
+        "com.google.android.music" = "Google Music"
+        "com.google.android.videos" = "Google Videos"
+        "com.android.videoeditor" = "Video Editor"
+        "com.android.wallpaper.livepicker" = "Live Wallpapers"
+        "com.android.dreams.basic" = "Screensaver"
+    }
+    if ($rules.ContainsKey($Package)) { return $rules[$Package] }
+    return $null
+}
+function Get-ReviewCategory([string]$Package) {
+    if ($Package -match '(?i)(telemetry|analytics|adservice|adsdk|advertis|tracking|feedback|reporting|recommend|gamecenter|facebook)') {
+        return "Review: ads/analytics"
+    }
+    return ""
+}
+function Optimize-Instance([int]$Index) {
+    $allText = Android $Index "shell pm list packages"
+    $all = @([regex]::Matches([string]$allText,'package:([A-Za-z0-9._]+)') | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique)
+    if ($all.Count -eq 0) { throw "No packages found on instance $Index." }
+    $file = Join-Path $script:BackupDir ("optimized-{0}.json" -f $Index)
+    $saved = @()
+    if (Test-Path -LiteralPath $file) {
+        try { $saved = @(Get-Content -LiteralPath $file -Raw | ConvertFrom-Json) } catch { $saved = @() }
+    }
+    $changed = @()
+    foreach ($pkg in $all) {
+        $category = Get-SafeCleanupCategory $pkg
+        if ($category -and $saved -notcontains $pkg) {
+            [void](Android $Index ("shell am force-stop " + $pkg))
+            [void](Android $Index ("shell pm disable-user --user 0 " + $pkg))
+            $saved += $pkg
+            $changed += $pkg
+        }
+    }
+    $saved | ConvertTo-Json | Set-Content -LiteralPath $file -Encoding UTF8
+    $animationFile = Join-Path $script:BackupDir ("animations-{0}.json" -f $Index)
+    if (-not (Test-Path -LiteralPath $animationFile)) {
+        $data = @{}
+        foreach ($key in @("window_animation_scale","transition_animation_scale","animator_duration_scale")) {
+            $value = Android $Index ("shell settings get global " + $key)
+            $value = ($value -split "\r?\n" | Select-Object -Last 1).Trim()
+            if (-not $value -or $value -eq "null") { $value = "1.0" }
+            $data[$key] = $value
+        }
+        $data | ConvertTo-Json | Set-Content -LiteralPath $animationFile -Encoding UTF8
+    }
+    foreach ($key in @("window_animation_scale","transition_animation_scale","animator_duration_scale")) {
+        [void](Android $Index ("shell settings put global " + $key + " 0"))
+    }
+    return [pscustomobject]@{Index=$Index;Changed=$changed;Count=$changed.Count}
+}
+function Optimize-SelectedInstance {
+    $idx = Get-TargetInstanceIndex
+    if ($idx -lt 0) { Info "LD9 Lite" "Select an instance first."; return }
+    try {
+        $result = Optimize-Instance $idx
+        $message = "Optimization applied to instance $idx." + [Environment]::NewLine +
+            "Optional apps disabled: $($result.Count)." + [Environment]::NewLine +
+            "Animations disabled; original values backed up." + [Environment]::NewLine + [Environment]::NewLine
+        if ($result.Count -gt 0) { $message += ($result.Changed -join [Environment]::NewLine) }
+        else { $message += "No apps from the conservative optional-app list were found." }
+        $message += [Environment]::NewLine + [Environment]::NewLine +
+            "Ads/analytics packages are only flagged for review; unknown packages were left untouched."
+        Info "Optimization complete" $message
+        Scan-Packages
+    } catch {
+        Info "Optimization failed" $_.Exception.Message
+    }
+}
+function Optimize-AllRunning {
+    $running = @(Get-Instances | Where-Object {$_.State -eq "Running"})
+    if ($running.Count -eq 0) { Info "LD9 Lite" "No running instances found."; return }
+    $ok = [System.Windows.Forms.MessageBox]::Show(
+        ("Apply safe cleanup and animation settings to {0} running instance(s)? Only recognized optional media apps are disabled. Changes can be restored." -f $running.Count),
+        "Optimize running instances",
+        [System.Windows.Forms.MessageBoxButtons]::YesNo,
+        [System.Windows.Forms.MessageBoxIcon]::Warning)
+    if ($ok -ne [System.Windows.Forms.DialogResult]::Yes) { return }
+    $results = @()
+    foreach ($instance in $running) {
+        try {
+            $r = Optimize-Instance ([int]$instance.Index)
+            $results += ("Instance {0}: {1} optional apps disabled." -f $r.Index,$r.Count)
+        } catch {
+            $results += ("Instance {0}: FAILED - {1}" -f $instance.Index,$_.Exception.Message)
+        }
+    }
+    Info "Multi-instance optimization" ($results -join [Environment]::NewLine)
+    Refresh-Instances
+}
+function Restore-OptimizedApps {
+    $idx = Get-TargetInstanceIndex
+    if ($idx -lt 0) { Info "LD9 Lite" "Select an instance first."; return }
+    $file = Join-Path $script:BackupDir ("optimized-{0}.json" -f $idx)
+    $restored = 0
+    if (Test-Path -LiteralPath $file) {
+        $saved = @(Get-Content -LiteralPath $file -Raw | ConvertFrom-Json)
+        foreach ($pkg in $saved) {
+            [void](Android $idx ("shell pm enable " + [string]$pkg))
+            $restored++
+        }
+        Remove-Item -LiteralPath $file -Force
+    }
+    $animationFile = Join-Path $script:BackupDir ("animations-{0}.json" -f $idx)
+    if (Test-Path -LiteralPath $animationFile) {
+        $data = Get-Content -LiteralPath $animationFile -Raw | ConvertFrom-Json
+        foreach ($key in @("window_animation_scale","transition_animation_scale","animator_duration_scale")) {
+            $value = [string](Safe-Property $data $key)
+            if (-not $value) { $value = "1.0" }
+            [void](Android $idx ("shell settings put global " + $key + " " + $value))
+        }
+        Remove-Item -LiteralPath $animationFile -Force
+    }
+    Scan-Packages
+    Info "Restore complete" ("Restored {0} optional app(s) and original animation values where a backup existed." -f $restored)
+}
+function Apply-MultiInstanceProfile {
+    $instances = @(Get-Instances)
+    if ($instances.Count -eq 0) { Info "LD9 Lite" "No instances found."; return }
+    $ok = [System.Windows.Forms.MessageBox]::Show(
+        ("Set all {0} instance(s) to 2 CPU cores and 3072 MB RAM? This changes LDPlayer configuration and requires restarting each instance. It does not start or close instances." -f $instances.Count),
+        "Apply multi-instance profile",
+        [System.Windows.Forms.MessageBoxButtons]::YesNo,
+        [System.Windows.Forms.MessageBoxIcon]::Warning)
+    if ($ok -ne [System.Windows.Forms.DialogResult]::Yes) { return }
+    $results = @()
+    foreach ($instance in $instances) {
+        $r = Run-LD @("modify","--index",[string]$instance.Index,"--cpu","2","--memory","3072")
+        if ($r.Code -eq 0) { $results += ("Instance {0}: profile sent." -f $instance.Index) }
+        else { $results += ("Instance {0}: FAILED - {1}" -f $instance.Index,$r.Text) }
+    }
+    Info "Profile result" (($results -join [Environment]::NewLine) + [Environment]::NewLine + [Environment]::NewLine + "Restart instances to apply the new CPU/RAM allocation.")
+}
+
 $script:Console=Find-Console
 $script:Adb=$null
 if ($script:Console) {
@@ -221,6 +362,7 @@ $tabs=New-Object System.Windows.Forms.TabControl
 $tabs.Location=New-Object System.Drawing.Point(18,82); $tabs.Size=New-Object System.Drawing.Size(880,520); $tabs.Anchor="Top,Bottom,Left,Right"; $form.Controls.Add($tabs)
 $t1=New-Object System.Windows.Forms.TabPage; $t1.Text="Instances"; [void]$tabs.TabPages.Add($t1)
 $t2=New-Object System.Windows.Forms.TabPage; $t2.Text="Android debloat"; [void]$tabs.TabPages.Add($t2)
+$t3=New-Object System.Windows.Forms.TabPage; $t3.Text="Optimization"; [void]$tabs.TabPages.Add($t3)
 
 $script:Instances=New-Object System.Windows.Forms.ListView
 $script:Instances.Location=New-Object System.Drawing.Point(12,12); $script:Instances.Size=New-Object System.Drawing.Size(840,350); $script:Instances.Anchor="Top,Bottom,Left,Right"
@@ -245,6 +387,20 @@ $b3=New-Object System.Windows.Forms.Button; $b3.Text="Disable UI animations"; $b
 $b4=New-Object System.Windows.Forms.Button; $b4.Text="Restore animations"; $b4.Location=New-Object System.Drawing.Point(521,380); $b4.Size=New-Object System.Drawing.Size(140,30); $b4.Anchor="Bottom,Left"; $b4.Add_Click({Restore-Animations}); $t2.Controls.Add($b4)
 $b5=New-Object System.Windows.Forms.Button; $b5.Text="Trim app cache"; $b5.Location=New-Object System.Drawing.Point(669,380); $b5.Size=New-Object System.Drawing.Size(130,30); $b5.Anchor="Bottom,Left"; $b5.Add_Click({Trim-Cache}); $t2.Controls.Add($b5)
 $warning=New-Object System.Windows.Forms.Label; $warning.Text="Manual only: nothing is removed automatically. Disable only packages you recognize. System packages can be restored with Enable selected. Instance must be running to scan."; $warning.Location=New-Object System.Drawing.Point(12,425); $warning.Size=New-Object System.Drawing.Size(830,45); $warning.Anchor="Bottom,Left,Right"; $warning.ForeColor=[System.Drawing.Color]::DimGray; $t2.Controls.Add($warning)
+
+$optTitle=New-Object System.Windows.Forms.Label
+$optTitle.Text="Safe performance and cleanup profile"; $optTitle.Font=New-Object System.Drawing.Font("Segoe UI",14,[System.Drawing.FontStyle]::Bold)
+$optTitle.Location=New-Object System.Drawing.Point(18,18); $optTitle.Size=New-Object System.Drawing.Size(600,30); $t3.Controls.Add($optTitle)
+$optDesc=New-Object System.Windows.Forms.Label
+$optDesc.Text="Disables recognized optional media apps (gallery/photos/music/video/live wallpapers) and turns off Android UI animations. Unknown packages and core services are left untouched."
+$optDesc.Location=New-Object System.Drawing.Point(18,58); $optDesc.Size=New-Object System.Drawing.Size(820,55); $t3.Controls.Add($optDesc)
+$optOne=New-Object System.Windows.Forms.Button; $optOne.Text="Optimize selected instance"; $optOne.Location=New-Object System.Drawing.Point(18,130); $optOne.Size=New-Object System.Drawing.Size(210,38); $optOne.Add_Click({Optimize-SelectedInstance}); $t3.Controls.Add($optOne)
+$optAll=New-Object System.Windows.Forms.Button; $optAll.Text="Optimize all running instances"; $optAll.Location=New-Object System.Drawing.Point(240,130); $optAll.Size=New-Object System.Drawing.Size(230,38); $optAll.Add_Click({Optimize-AllRunning}); $t3.Controls.Add($optAll)
+$optRestore=New-Object System.Windows.Forms.Button; $optRestore.Text="Restore selected instance"; $optRestore.Location=New-Object System.Drawing.Point(18,182); $optRestore.Size=New-Object System.Drawing.Size(210,38); $optRestore.Add_Click({Restore-OptimizedApps}); $t3.Controls.Add($optRestore)
+$optProfile=New-Object System.Windows.Forms.Button; $optProfile.Text="Set all: 2 CPU / 3072 MB"; $optProfile.Location=New-Object System.Drawing.Point(240,182); $optProfile.Size=New-Object System.Drawing.Size(230,38); $optProfile.Add_Click({Apply-MultiInstanceProfile}); $t3.Controls.Add($optProfile)
+$optNote=New-Object System.Windows.Forms.Label
+$optNote.Text="CPU/RAM profile changes require restarting the instances. The 2-core / 3072 MB profile is applied to every configured instance, including stopped ones. Avoid running more instances than your PC can support. Ads/telemetry are flagged during package scanning but are not auto-disabled unless their package identity is positively recognized; broad matching could break Google Play, login or games."
+$optNote.Location=New-Object System.Drawing.Point(18,245); $optNote.Size=New-Object System.Drawing.Size(820,110); $optNote.ForeColor=[System.Drawing.Color]::DimGray; $t3.Controls.Add($optNote)
 
 $script:Status=New-Object System.Windows.Forms.Label; $script:Status.Location=New-Object System.Drawing.Point(22,612); $script:Status.Size=New-Object System.Drawing.Size(870,24); $script:Status.Anchor="Bottom,Left,Right"; $script:Status.ForeColor=[System.Drawing.Color]::DimGray; $form.Controls.Add($script:Status)
 if($script:Console){Refresh-Instances}else{$script:Status.Text="Could not locate LDPlayer installation."}
