@@ -350,18 +350,36 @@ function Apply-MultiInstanceProfile {
     $instances = @(Get-Instances)
     if ($instances.Count -eq 0) { Info "LD9 Lite" "No instances found."; return }
     $ok = [System.Windows.Forms.MessageBox]::Show(
-        ("Set all {0} instance(s) to 2 CPU cores and 2048 MB RAM? This changes LDPlayer configuration and requires restarting each instance. It does not start or close instances." -f $instances.Count),
+        ("Set all {0} instance(s) to 2 CPU cores and 2048 MB RAM? Running instances will be closed and reopened so the new allocation takes effect." -f $instances.Count),
         "Apply multi-instance profile",
         [System.Windows.Forms.MessageBoxButtons]::YesNo,
         [System.Windows.Forms.MessageBoxIcon]::Warning)
     if ($ok -ne [System.Windows.Forms.DialogResult]::Yes) { return }
     $results = @()
     foreach ($instance in $instances) {
-        $r = Run-LD @("modify","--index",[string]$instance.Index,"--cpu","2","--memory","2048")
-        if ($r.Code -eq 0) { $results += ("Instance {0}: profile sent." -f $instance.Index) }
-        else { $results += ("Instance {0}: FAILED - {1}" -f $instance.Index,$r.Text) }
+        $idx = [int]$instance.Index
+        $wasRunning = ($instance.State -eq "Running")
+        try {
+            if ($wasRunning) {
+                $q = Run-LD @("quit","--index",[string]$idx)
+                if ($q.Code -ne 0) { throw ("Could not close instance: " + $q.Text) }
+                Start-Sleep -Seconds 2
+            }
+            $r = Run-LD @("modify","--index",[string]$idx,"--cpu","2","--memory","2048")
+            if ($r.Code -ne 0) { throw ("Modify failed (exit {0}): {1}" -f $r.Code,$r.Text) }
+            if ($wasRunning) {
+                $launch = Run-LD @("launch","--index",[string]$idx)
+                if ($launch.Code -ne 0) { throw ("Configuration sent, but relaunch failed: " + $launch.Text) }
+                $results += ("Instance {0}: set to 2 CPU / 2048 MB; relaunched." -f $idx)
+            } else {
+                $results += ("Instance {0}: set to 2 CPU / 2048 MB; remains closed." -f $idx)
+            }
+        } catch {
+            $results += ("Instance {0}: FAILED - {1}" -f $idx,$_.Exception.Message)
+        }
     }
-    Info "Profile result" (($results -join [Environment]::NewLine) + [Environment]::NewLine + [Environment]::NewLine + "Restart instances to apply the new CPU/RAM allocation.")
+    Info "Profile result" (($results -join [Environment]::NewLine) + [Environment]::NewLine + [Environment]::NewLine + "Check Advanced settings in each instance. Running instances were restarted; closed instances will use the new allocation when next opened.")
+    Refresh-Instances
 }
 
 $script:Console=Find-Console
