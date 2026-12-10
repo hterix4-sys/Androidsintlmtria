@@ -1,4 +1,4 @@
-name: Validate PowerShell
+name: Validate and package
 
 on:
   push:
@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 jobs:
-  syntax:
+  validate:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -27,3 +27,15 @@ jobs:
           }
           if ($errors.Count -gt 0) { exit 1 }
           Write-Host "PowerShell syntax validation passed."
+      - name: Package portable ZIP
+        if: github.event_name != 'pull_request'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Path dist -Force | Out-Null
+          Compress-Archive -Path README.md, Iniciar-LD9-Lite.bat, src -DestinationPath dist/LD9-Lite.zip -Force
+      - name: Upload portable package
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: LD9-Lite
+          path: dist/LD9-Lite.zip
