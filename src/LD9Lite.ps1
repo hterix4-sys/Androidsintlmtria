@@ -350,14 +350,14 @@ function Apply-MultiInstanceProfile {
     $instances = @(Get-Instances)
     if ($instances.Count -eq 0) { Info "LD9 Lite" "No instances found."; return }
     $ok = [System.Windows.Forms.MessageBox]::Show(
-        ("Set all {0} instance(s) to 2 CPU cores and 3072 MB RAM? This changes LDPlayer configuration and requires restarting each instance. It does not start or close instances." -f $instances.Count),
+        ("Set all {0} instance(s) to 2 CPU cores and 2048 MB RAM? This changes LDPlayer configuration and requires restarting each instance. It does not start or close instances." -f $instances.Count),
         "Apply multi-instance profile",
         [System.Windows.Forms.MessageBoxButtons]::YesNo,
         [System.Windows.Forms.MessageBoxIcon]::Warning)
     if ($ok -ne [System.Windows.Forms.DialogResult]::Yes) { return }
     $results = @()
     foreach ($instance in $instances) {
-        $r = Run-LD @("modify","--index",[string]$instance.Index,"--cpu","2","--memory","3072")
+        $r = Run-LD @("modify","--index",[string]$instance.Index,"--cpu","2","--memory","2048")
         if ($r.Code -eq 0) { $results += ("Instance {0}: profile sent." -f $instance.Index) }
         else { $results += ("Instance {0}: FAILED - {1}" -f $instance.Index,$r.Text) }
     }
@@ -422,9 +422,9 @@ $optDesc.Location=New-Object System.Drawing.Point(18,58); $optDesc.Size=New-Obje
 $optOne=New-Object System.Windows.Forms.Button; $optOne.Text="Optimize selected instance"; $optOne.Location=New-Object System.Drawing.Point(18,130); $optOne.Size=New-Object System.Drawing.Size(210,38); $optOne.Add_Click({Optimize-SelectedInstance}); $t3.Controls.Add($optOne)
 $optAll=New-Object System.Windows.Forms.Button; $optAll.Text="Optimize all running instances"; $optAll.Location=New-Object System.Drawing.Point(240,130); $optAll.Size=New-Object System.Drawing.Size(230,38); $optAll.Add_Click({Optimize-AllRunning}); $t3.Controls.Add($optAll)
 $optRestore=New-Object System.Windows.Forms.Button; $optRestore.Text="Restore selected instance"; $optRestore.Location=New-Object System.Drawing.Point(18,182); $optRestore.Size=New-Object System.Drawing.Size(210,38); $optRestore.Add_Click({Restore-OptimizedApps}); $t3.Controls.Add($optRestore)
-$optProfile=New-Object System.Windows.Forms.Button; $optProfile.Text="Set all: 2 CPU / 3072 MB"; $optProfile.Location=New-Object System.Drawing.Point(240,182); $optProfile.Size=New-Object System.Drawing.Size(230,38); $optProfile.Add_Click({Apply-MultiInstanceProfile}); $t3.Controls.Add($optProfile)
+$optProfile=New-Object System.Windows.Forms.Button; $optProfile.Text="Set all: 2 CPU / 2048 MB"; $optProfile.Location=New-Object System.Drawing.Point(240,182); $optProfile.Size=New-Object System.Drawing.Size(230,38); $optProfile.Add_Click({Apply-MultiInstanceProfile}); $t3.Controls.Add($optProfile)
 $optNote=New-Object System.Windows.Forms.Label
-$optNote.Text="The cleanup disables exact package names only; it does not delete APKs. Some secondary Android features may stop working (contacts, calendar, sync, backup, TTS, Play Games, AR and file picker). Restore selected instance re-enables packages changed by the profile and restores saved animation values. Core framework, System UI, Google Play Services/Store, WebView, networking, input, storage providers and Dofus are deliberately protected. This does not remove in-game ads or Windows-side telemetry. CPU/RAM changes require restart; 5 instances × 3 GB can reserve up to 15 GB."
+$optNote.Text="The cleanup disables exact package names only; it does not delete APKs. Some secondary Android features may stop working (contacts, calendar, sync, backup, TTS, Play Games, AR and file picker). Restore selected instance re-enables packages changed by the profile and restores saved animation values. Core framework, System UI, Google Play Services/Store, WebView, networking, input, storage providers and Dofus are deliberately protected. This does not remove in-game ads or Windows-side telemetry. CPU/RAM changes require restart; 5 instances × 2 GB can reserve up to 10 GB."
 $optNote.Location=New-Object System.Drawing.Point(18,245); $optNote.Size=New-Object System.Drawing.Size(820,110); $optNote.ForeColor=[System.Drawing.Color]::DimGray; $t3.Controls.Add($optNote)
 
 $script:Status=New-Object System.Windows.Forms.Label; $script:Status.Location=New-Object System.Drawing.Point(22,612); $script:Status.Size=New-Object System.Drawing.Size(870,24); $script:Status.Anchor="Bottom,Left,Right"; $script:Status.ForeColor=[System.Drawing.Color]::DimGray; $form.Controls.Add($script:Status)
