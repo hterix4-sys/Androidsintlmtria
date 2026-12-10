@@ -16,6 +16,9 @@ function Safe-Property($Object,[string]$Name) {
 }
 function Find-Console {
     $paths = New-Object System.Collections.Generic.List[string]
+    # Common custom install path used by this LDPlayer 9 setup.
+    $paths.Add((Join-Path $env:SystemDrive "LDPlayer\LDPlayer9\ldconsole.exe"))
+    $paths.Add((Join-Path $env:SystemDrive "LDPlayer\LDPlayer9\dnconsole.exe"))
     $keys = @("HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*","HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*","HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*")
     foreach ($key in $keys) {
         foreach ($entry in @(Get-ItemProperty -Path $key -ErrorAction SilentlyContinue)) {
