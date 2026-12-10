@@ -216,6 +216,26 @@ function Get-SafeCleanupCategory([string]$Package) {
         "com.android.traceur" = "System Tracing"
         "com.android.ld.appstore" = "LDPlayer App Store"
         "com.google.android.feedback" = "Google Feedback"
+        "com.android.providers.calendar" = "Calendar provider"
+        "com.android.providers.contacts" = "Contacts provider"
+        "com.android.contacts" = "Contacts app"
+        "com.android.providers.userdictionary" = "User dictionary"
+        "com.android.bookmarkprovider" = "Bookmarks provider"
+        "com.android.storagemanager" = "Storage manager UI"
+        "com.android.settings.intelligence" = "Settings suggestions"
+        "com.android.documentsui" = "Files picker"
+        "com.android.printspooler" = "Print service"
+        "com.google.android.syncadapters.contacts" = "Google contacts sync"
+        "com.google.android.syncadapters.calendar" = "Google calendar sync"
+        "com.google.android.backuptransport" = "Google backup transport"
+        "com.android.wallpaperbackup" = "Wallpaper backup"
+        "com.google.android.play.games" = "Google Play Games"
+        "com.google.android.tts" = "Google text-to-speech"
+        "com.google.android.partnersetup" = "Google partner setup"
+        "com.google.android.onetimeinitializer" = "Google initial setup"
+        "com.google.ar.core" = "Google AR services"
+        "com.android.inputmethod.pinyin" = "Chinese Pinyin keyboard"
+        "com.android.dreams.phototable" = "Photo screensaver"
     }
     if ($rules.ContainsKey($Package)) { return $rules[$Package] }
     return $null
@@ -401,14 +421,14 @@ $optTitle=New-Object System.Windows.Forms.Label
 $optTitle.Text="Safe performance and cleanup profile"; $optTitle.Font=New-Object System.Drawing.Font("Segoe UI",14,[System.Drawing.FontStyle]::Bold)
 $optTitle.Location=New-Object System.Drawing.Point(18,18); $optTitle.Size=New-Object System.Drawing.Size(600,30); $t3.Controls.Add($optTitle)
 $optDesc=New-Object System.Windows.Forms.Label
-$optDesc.Text="Disables optional apps confirmed in your package list: gallery/media tools, live/photo screensavers, recorder, print spooler, system tracing, LDPlayer App Store and Google Feedback. Core Android, Google Play, network, input and Dofus components stay enabled. Changes are reversible."
+$optDesc.Text="Aggressive gaming cleanup: disables optional system apps and background extras such as contacts/calendar, sync, backup, voice, Play Games, AR, gallery, recorder, wallpapers and LDPlayer store. Core Android, network, Google Play Services, WebView and Dofus remain protected. Changes are reversible."
 $optDesc.Location=New-Object System.Drawing.Point(18,58); $optDesc.Size=New-Object System.Drawing.Size(820,55); $t3.Controls.Add($optDesc)
 $optOne=New-Object System.Windows.Forms.Button; $optOne.Text="Optimize selected instance"; $optOne.Location=New-Object System.Drawing.Point(18,130); $optOne.Size=New-Object System.Drawing.Size(210,38); $optOne.Add_Click({Optimize-SelectedInstance}); $t3.Controls.Add($optOne)
 $optAll=New-Object System.Windows.Forms.Button; $optAll.Text="Optimize all running instances"; $optAll.Location=New-Object System.Drawing.Point(240,130); $optAll.Size=New-Object System.Drawing.Size(230,38); $optAll.Add_Click({Optimize-AllRunning}); $t3.Controls.Add($optAll)
 $optRestore=New-Object System.Windows.Forms.Button; $optRestore.Text="Restore selected instance"; $optRestore.Location=New-Object System.Drawing.Point(18,182); $optRestore.Size=New-Object System.Drawing.Size(210,38); $optRestore.Add_Click({Restore-OptimizedApps}); $t3.Controls.Add($optRestore)
 $optProfile=New-Object System.Windows.Forms.Button; $optProfile.Text="Set all: 2 CPU / 3072 MB"; $optProfile.Location=New-Object System.Drawing.Point(240,182); $optProfile.Size=New-Object System.Drawing.Size(230,38); $optProfile.Add_Click({Apply-MultiInstanceProfile}); $t3.Controls.Add($optProfile)
 $optNote=New-Object System.Windows.Forms.Label
-$optNote.Text="Cleanup uses an exact allowlist based on the packages found on your device; it does not uninstall APKs. Restore selected instance re-enables the apps changed by this profile and restores saved animation values. No identifiable standalone ad SDK or LDPlayer telemetry package appeared in your list, so this does not claim to remove in-game ads or Windows-side telemetry. CPU/RAM changes require restarting instances. 5 instances × 3 GB means up to 15 GB assigned if all run; ensure your PC has enough RAM."
+$optNote.Text="The cleanup disables exact package names only; it does not delete APKs. Some secondary Android features may stop working (contacts, calendar, sync, backup, TTS, Play Games, AR and file picker). Restore selected instance re-enables packages changed by the profile and restores saved animation values. Core framework, System UI, Google Play Services/Store, WebView, networking, input, storage providers and Dofus are deliberately protected. This does not remove in-game ads or Windows-side telemetry. CPU/RAM changes require restart; 5 instances × 3 GB can reserve up to 15 GB."
 $optNote.Location=New-Object System.Drawing.Point(18,245); $optNote.Size=New-Object System.Drawing.Size(820,110); $optNote.ForeColor=[System.Drawing.Color]::DimGray; $t3.Controls.Add($optNote)
 
 $script:Status=New-Object System.Windows.Forms.Label; $script:Status.Location=New-Object System.Drawing.Point(22,612); $script:Status.Size=New-Object System.Drawing.Size(870,24); $script:Status.Anchor="Bottom,Left,Right"; $script:Status.ForeColor=[System.Drawing.Color]::DimGray; $form.Controls.Add($script:Status)
