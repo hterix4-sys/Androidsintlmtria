@@ -16,9 +16,9 @@ function Safe-Property($Object,[string]$Name) {
 }
 function Find-Console {
     $paths = New-Object System.Collections.Generic.List[string]
-    # Common custom install path used by this LDPlayer 9 setup.
-    $paths.Add((Join-Path $env:SystemDrive "LDPlayer\LDPlayer9\ldconsole.exe"))
+    # Prefer the valid dnconsole binary; ldconsole may be an empty/broken stub.
     $paths.Add((Join-Path $env:SystemDrive "LDPlayer\LDPlayer9\dnconsole.exe"))
+    $paths.Add((Join-Path $env:SystemDrive "LDPlayer\LDPlayer9\ldconsole.exe"))
     $keys = @("HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*","HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*","HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*")
     foreach ($key in $keys) {
         foreach ($entry in @(Get-ItemProperty -Path $key -ErrorAction SilentlyContinue)) {
@@ -36,7 +36,12 @@ function Find-Console {
     }
     $pf86 = [Environment]::GetFolderPath("ProgramFilesX86")
     @("$env:ProgramFiles\LDPlayer\ldconsole.exe","$env:ProgramFiles\LDPlayer9\ldconsole.exe","$pf86\LDPlayer\ldconsole.exe","$pf86\LDPlayer9\ldconsole.exe","$env:ProgramFiles\LDPlayer\dnconsole.exe","$env:ProgramFiles\LDPlayer9\dnconsole.exe","$pf86\LDPlayer\dnconsole.exe","$pf86\LDPlayer9\dnconsole.exe") | ForEach-Object { $paths.Add($_) }
-    foreach ($p in $paths) { if ($p -and (Test-Path -LiteralPath $p -PathType Leaf)) { return $p } }
+    foreach ($p in $paths) {
+        if ($p -and (Test-Path -LiteralPath $p -PathType Leaf)) {
+            $file = Get-Item -LiteralPath $p -ErrorAction SilentlyContinue
+            if ($file -and $file.Length -gt 0) { return $p }
+        }
+    }
     return $null
 }
 function Run-LD([string[]]$Arguments) {
