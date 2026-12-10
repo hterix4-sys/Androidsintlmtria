@@ -229,17 +229,20 @@ function Optimize-Instance([int]$Index) {
     if (Test-Path -LiteralPath $file) {
         try { $saved = @(Get-Content -LiteralPath $file -Raw | ConvertFrom-Json) } catch { $saved = @() }
     }
+    $disabledText = Android $Index "shell pm list packages -d"
+    $disabled = @([regex]::Matches([string]$disabledText,'package:([A-Za-z0-9._]+)') | ForEach-Object { $_.Groups[1].Value })
     $changed = @()
     foreach ($pkg in $all) {
         $category = Get-SafeCleanupCategory $pkg
-        if ($category -and $saved -notcontains $pkg) {
+        if ($category -and $saved -notcontains $pkg -and $disabled -notcontains $pkg) {
             [void](Android $Index ("shell am force-stop " + $pkg))
             [void](Android $Index ("shell pm disable-user --user 0 " + $pkg))
             $saved += $pkg
+            $saved | ConvertTo-Json | Set-Content -LiteralPath $file -Encoding UTF8
             $changed += $pkg
         }
     }
-    $saved | ConvertTo-Json | Set-Content -LiteralPath $file -Encoding UTF8
+    if (-not (Test-Path -LiteralPath $file)) { @() | ConvertTo-Json | Set-Content -LiteralPath $file -Encoding UTF8 }
     $animationFile = Join-Path $script:BackupDir ("animations-{0}.json" -f $Index)
     if (-not (Test-Path -LiteralPath $animationFile)) {
         $data = @{}
