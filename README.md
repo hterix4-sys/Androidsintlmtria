@@ -1,35 +1,45 @@
 # LD9 Lite
 
-Administrador ligero para instalaciones oficiales de **LDPlayer 9** en Windows.
+Portable optimizer and Android debloat helper for official LDPlayer 9 on Windows. It does not patch or redistribute LDPlayer binaries.
 
-## Funciones actuales
-- Detecta la ruta de ldconsole.exe mediante el registro y rutas habituales.
-- Lista instancias existentes con indice, nombre, estado y PID.
-- Permite iniciar y cerrar varias instancias seleccionadas.
-- Aplica un perfil de **2 nucleos** y una memoria elegida a varias instancias.
-- Incluye registro de errores visible y confirmacion antes de aplicar cambios.
+## What it does
 
-## Perfil de memoria de 3 GB: advertencia de compatibilidad
-La interfaz incluye 3072 MB como opcion experimental porque es el objetivo del proyecto. Sin embargo, la documentacion publica de la linea de comandos de LDPlayer enumera valores como 2048 y 4096 MB, pero no 3072 MB. Por tanto, algunas versiones pueden rechazarlo o ignorarlo. Si ocurre, usa 2048 o 4096 MB, o configura 3 GB manualmente desde la interfaz de LDPlayer si tu version lo permite.
+- Detects the official `ldconsole.exe` and lists existing instances.
+- Starts and closes selected instances.
+- Scans installed Android packages (system and user apps) in a running instance.
+- Lets you manually disable selected **system packages** with Android's `pm disable-user --user 0`. It does not automatically remove packages. Disabled packages can be re-enabled from the same screen.
+- Offers an optional Android UI animation profile. Original values are saved per instance and can be restored.
+- Offers Android cache trimming, with a confirmation because apps may need to rebuild caches.
+- Saves recovery data in `%LOCALAPPDATA%\LD9Lite\Backups`.
 
-Referencia oficial: https://www.ldplayer.net/support/introduction-to-ldplayer-command-line-interface.html
+## Important safety notes
 
-## Ejecutar
-1. Instala LDPlayer 9 desde su pagina oficial.
-2. Descarga este repositorio como ZIP y extraelo.
-3. Ejecuta **Iniciar-LD9-Lite.bat**.
-4. Selecciona una o varias instancias en la lista.
-5. Elige memoria y pulsa **Aplicar a seleccionadas**.
+- **Do not disable random system packages.** The list is not a verified bloatware list: package names vary by LDPlayer build, Android version, region and installed apps. A package that looks unnecessary may be required by the launcher, Google services, input, networking or a game. Research each package before disabling it.
+- The tool only enables/disables Android system packages; it does not uninstall APKs, remove LDPlayer files, delete instances, or change Windows services, scheduled tasks, startup entries or telemetry.
+- The app list scan requires the target instance to be running and ADB access through `ldconsole`.
+- Disabling Android UI animations only changes interface transitions; it does not increase game FPS.
+- Cache trimming can make the next launch of some apps slower.
+- The optional CPU/RAM preset was removed from the main workflow because it duplicates LDPlayer's own settings. Set CPU/RAM in LDPlayer itself.
+- For multi-instance performance, LDPlayer's own Multi-instance Optimization offers FPS reduction and memory optimization. Lower FPS generally reduces CPU/GPU load; choose a value appropriate to the game.
 
-No requiere instalar librerias adicionales. Usa Windows PowerShell 5.1 y Windows Forms.
+## Recommended safe workflow
 
-## Seguridad y limites
-- No desinstala LDPlayer ni altera sus binarios.
-- No desactiva servicios de Windows ni elimina telemetria de forma indiscriminada.
-- No borra datos ni instancias.
-- Cerrar una instancia puede interrumpir una tarea activa; por eso solicita confirmacion.
-- Los cambios de CPU/RAM se envian a la herramienta oficial ldconsole.exe; comprueba el resultado en la configuracion del emulador y reinicia la instancia si es necesario.
-- Un proceso del emulador puede consumir mas RAM que la asignada a Android: 3 GB por instancia no equivale al consumo total de Windows.
+1. Start the instance and open **Android debloat**.
+2. Scan packages. Review names individually; do not assume every package marked "Review" is safe to disable.
+3. Disable only packages you have positively identified as unnecessary.
+4. If something breaks, select the disabled package and press **Enable selected**, then restart the instance.
+5. Try lower FPS and Memory Optimization in LDMultiplayer for multiple simultaneous instances.
 
-## Proyecto independiente
-LD9 Lite no esta afiliado a LDPlayer. No incluye ni redistribuye componentes propietarios.
+## Run
+
+1. Install the official LDPlayer 9.
+2. Download this repository as ZIP and extract it.
+3. Run `Iniciar-LD9-Lite.bat`.
+4. No extra libraries are required. The app uses Windows PowerShell 5.1 and Windows Forms.
+
+## References
+
+- [Official LDPlayer command-line interface](https://www.ldplayer.net/support/introduction-to-ldplayer-command-line-interface.html)
+- [Official LDPlayer multi-instance guide and optimization settings](https://www.ldplayer.net/support/introduction-to-ldmultiplayer.html)
+
+LD9 Lite is an independent community utility and is not affiliated with LDPlayer.
