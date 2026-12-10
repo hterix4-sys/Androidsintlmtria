@@ -210,6 +210,12 @@ function Get-SafeCleanupCategory([string]$Package) {
         "com.android.videoeditor" = "Video Editor"
         "com.android.wallpaper.livepicker" = "Live Wallpapers"
         "com.android.dreams.basic" = "Screensaver"
+        "com.android.dreams.phototable" = "Photo screensaver"
+        "com.android.soundrecorder" = "Sound Recorder"
+        "com.android.printspooler" = "Print Spooler"
+        "com.android.traceur" = "System Tracing"
+        "com.android.ld.appstore" = "LDPlayer App Store"
+        "com.google.android.feedback" = "Google Feedback"
     }
     if ($rules.ContainsKey($Package)) { return $rules[$Package] }
     return $null
@@ -395,14 +401,14 @@ $optTitle=New-Object System.Windows.Forms.Label
 $optTitle.Text="Safe performance and cleanup profile"; $optTitle.Font=New-Object System.Drawing.Font("Segoe UI",14,[System.Drawing.FontStyle]::Bold)
 $optTitle.Location=New-Object System.Drawing.Point(18,18); $optTitle.Size=New-Object System.Drawing.Size(600,30); $t3.Controls.Add($optTitle)
 $optDesc=New-Object System.Windows.Forms.Label
-$optDesc.Text="Disables recognized optional media apps (gallery/photos/music/video/live wallpapers) and turns off Android UI animations. Unknown packages and core services are left untouched."
+$optDesc.Text="Disables optional apps confirmed in your package list: gallery/media tools, live/photo screensavers, recorder, print spooler, system tracing, LDPlayer App Store and Google Feedback. Core Android, Google Play, network, input and Dofus components stay enabled. Changes are reversible."
 $optDesc.Location=New-Object System.Drawing.Point(18,58); $optDesc.Size=New-Object System.Drawing.Size(820,55); $t3.Controls.Add($optDesc)
 $optOne=New-Object System.Windows.Forms.Button; $optOne.Text="Optimize selected instance"; $optOne.Location=New-Object System.Drawing.Point(18,130); $optOne.Size=New-Object System.Drawing.Size(210,38); $optOne.Add_Click({Optimize-SelectedInstance}); $t3.Controls.Add($optOne)
 $optAll=New-Object System.Windows.Forms.Button; $optAll.Text="Optimize all running instances"; $optAll.Location=New-Object System.Drawing.Point(240,130); $optAll.Size=New-Object System.Drawing.Size(230,38); $optAll.Add_Click({Optimize-AllRunning}); $t3.Controls.Add($optAll)
 $optRestore=New-Object System.Windows.Forms.Button; $optRestore.Text="Restore selected instance"; $optRestore.Location=New-Object System.Drawing.Point(18,182); $optRestore.Size=New-Object System.Drawing.Size(210,38); $optRestore.Add_Click({Restore-OptimizedApps}); $t3.Controls.Add($optRestore)
 $optProfile=New-Object System.Windows.Forms.Button; $optProfile.Text="Set all: 2 CPU / 3072 MB"; $optProfile.Location=New-Object System.Drawing.Point(240,182); $optProfile.Size=New-Object System.Drawing.Size(230,38); $optProfile.Add_Click({Apply-MultiInstanceProfile}); $t3.Controls.Add($optProfile)
 $optNote=New-Object System.Windows.Forms.Label
-$optNote.Text="CPU/RAM profile changes require restarting the instances. The 2-core / 3072 MB profile is applied to every configured instance, including stopped ones. Avoid running more instances than your PC can support. Ads/telemetry are flagged during package scanning but are not auto-disabled unless their package identity is positively recognized; broad matching could break Google Play, login or games."
+$optNote.Text="Cleanup uses an exact allowlist based on the packages found on your device; it does not uninstall APKs. Restore selected instance re-enables the apps changed by this profile and restores saved animation values. No identifiable standalone ad SDK or LDPlayer telemetry package appeared in your list, so this does not claim to remove in-game ads or Windows-side telemetry. CPU/RAM changes require restarting instances. 5 instances × 3 GB means up to 15 GB assigned if all run; ensure your PC has enough RAM."
 $optNote.Location=New-Object System.Drawing.Point(18,245); $optNote.Size=New-Object System.Drawing.Size(820,110); $optNote.ForeColor=[System.Drawing.Color]::DimGray; $t3.Controls.Add($optNote)
 
 $script:Status=New-Object System.Windows.Forms.Label; $script:Status.Location=New-Object System.Drawing.Point(22,612); $script:Status.Size=New-Object System.Drawing.Size(870,24); $script:Status.Anchor="Bottom,Left,Right"; $script:Status.ForeColor=[System.Drawing.Color]::DimGray; $form.Controls.Add($script:Status)
