@@ -20,7 +20,8 @@ function Find-LDConsole {
     )
     foreach ($key in $registryPaths) {
         foreach ($entry in (Get-ItemProperty -Path $key -ErrorAction SilentlyContinue)) {
-            if ($entry.DisplayName -match "LDPlayer|LD Player") {
+            $displayName = if ($entry.PSObject.Properties["DisplayName"]) { [string]$entry.DisplayName } else { "" }
+            if ($displayName -match "LDPlayer|LD Player") {
                 if ($entry.InstallLocation) {
                     $candidates.Add((Join-Path $entry.InstallLocation "ldconsole.exe"))
                     $candidates.Add((Join-Path $entry.InstallLocation "dnconsole.exe"))
