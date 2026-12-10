@@ -1,0 +1,29 @@
+name: Validate PowerShell
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  syntax:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Parse PowerShell scripts
+        shell: pwsh
+        run: |
+          $errors = @()
+          Get-ChildItem -Path . -Filter *.ps1 -Recurse | ForEach-Object {
+            $tokens = $null
+            $parseErrors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile(
+              $_.FullName, [ref]$tokens, [ref]$parseErrors
+            ) | Out-Null
+            if ($parseErrors) {
+              $errors += $parseErrors
+              $parseErrors | ForEach-Object { Write-Error $_.Message }
+            }
+          }
+          if ($errors.Count -gt 0) { exit 1 }
+          Write-Host "PowerShell syntax validation passed."
