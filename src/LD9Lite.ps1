@@ -223,8 +223,6 @@ function Get-SafeCleanupCategory([string]$Package) {
         "com.android.bookmarkprovider" = "Bookmarks provider"
         "com.android.storagemanager" = "Storage manager UI"
         "com.android.settings.intelligence" = "Settings suggestions"
-        "com.android.documentsui" = "Files picker"
-        "com.android.printspooler" = "Print service"
         "com.google.android.syncadapters.contacts" = "Google contacts sync"
         "com.google.android.syncadapters.calendar" = "Google calendar sync"
         "com.google.android.backuptransport" = "Google backup transport"
@@ -234,8 +232,6 @@ function Get-SafeCleanupCategory([string]$Package) {
         "com.google.android.partnersetup" = "Google partner setup"
         "com.google.android.onetimeinitializer" = "Google initial setup"
         "com.google.ar.core" = "Google AR services"
-        "com.android.inputmethod.pinyin" = "Chinese Pinyin keyboard"
-        "com.android.dreams.phototable" = "Photo screensaver"
     }
     if ($rules.ContainsKey($Package)) { return $rules[$Package] }
     return $null
