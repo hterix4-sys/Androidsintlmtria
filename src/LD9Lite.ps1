@@ -64,45 +64,66 @@ function Info([string]$Title,[string]$Message) {
 function Refresh-Instances {
     $script:Instances.Items.Clear()
     $script:Target.Items.Clear()
+    $script:TargetIndices = @()
     try {
         foreach ($i in @(Get-Instances)) {
             $v = New-Object System.Windows.Forms.ListViewItem([string]$i.Index)
             [void]$v.SubItems.Add($i.Name); [void]$v.SubItems.Add($i.State); $v.Tag=$i
             [void]$script:Instances.Items.Add($v)
             [void]$script:Target.Items.Add(("{0} - {1} [{2}]" -f $i.Index,$i.Name,$i.State))
+            $script:TargetIndices += [int]$i.Index
         }
         if ($script:Target.Items.Count) { $script:Target.SelectedIndex=0 }
         $script:Status.Text = "Instances loaded: $($script:Instances.Items.Count)"
     } catch { $script:Status.Text=$_.Exception.Message }
 }
+function Get-TargetInstanceIndex {
+    $position = $script:Target.SelectedIndex
+    if ($position -lt 0 -or $position -ge $script:TargetIndices.Count) { return -1 }
+    return [int]$script:TargetIndices[$position]
+}
 function Selected-Instances {
     $a=@(); foreach ($x in $script:Instances.SelectedItems) { $a += $x.Tag }; return $a
 }
 function Scan-Packages {
-    $idx=$script:Target.SelectedIndex
-    if ($idx -lt 0) { return }
+    $idx = Get-TargetInstanceIndex
+    if ($idx -lt 0) { $script:Status.Text="Select an instance first."; return }
     $script:Packages.Items.Clear()
     try {
-        $sys=Android $idx "shell pm list packages -s"
-        $usr=Android $idx "shell pm list packages -3"
-        $dis=Android $idx "shell pm list packages -d"
-        $s=@($sys -split "\r?\n" | ForEach-Object { if ($_ -match '^package:(.+)$') {$Matches[1].Trim()} } | Where-Object {$_})
-        $u=@($usr -split "\r?\n" | ForEach-Object { if ($_ -match '^package:(.+)$') {$Matches[1].Trim()} } | Where-Object {$_})
-        $d=@($dis -split "\r?\n" | ForEach-Object { if ($_ -match '^package:(.+)$') {$Matches[1].Trim()} } | Where-Object {$_})
-        foreach ($pkg in (@($s)+@($u) | Sort-Object -Unique)) {
-            $type=if ($s -contains $pkg) {"System"} else {"User"}
-            $state=if ($d -contains $pkg) {"Disabled"} else {"Enabled"}
-            $hint=if ($pkg -match '(?i)facebook|analytics|adservice|recommend|gamecenter|browser|weather|video|music|store') {"Review"} else {""}
-            $v=New-Object System.Windows.Forms.ListViewItem($pkg)
+        $allText = Android $idx "shell pm list packages"
+        $sysText = Android $idx "shell pm list packages -s"
+        $usrText = Android $idx "shell pm list packages -3"
+        $disText = Android $idx "shell pm list packages -d"
+
+        $all = @([regex]::Matches([string]$allText,'package:([A-Za-z0-9._]+)') | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique)
+        $sys = @([regex]::Matches([string]$sysText,'package:([A-Za-z0-9._]+)') | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique)
+        $usr = @([regex]::Matches([string]$usrText,'package:([A-Za-z0-9._]+)') | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique)
+        $dis = @([regex]::Matches([string]$disText,'package:([A-Za-z0-9._]+)') | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique)
+
+        if ($all.Count -eq 0) {
+            $details = "ADB connected to instance index $idx but returned no package names."
+            $details += "`r`n`r`nFull package-list response:`r`n" + [string]$allText
+            if (-not [string]$allText) { $details += "`r`n(empty response)" }
+            throw $details
+        }
+
+        foreach ($pkg in $all) {
+            $type = if ($sys -contains $pkg) { "System" } elseif ($usr -contains $pkg) { "User" } else { "Unknown" }
+            $state = if ($dis -contains $pkg) { "Disabled" } else { "Enabled" }
+            $hint = if ($pkg -match '(?i)facebook|analytics|adservice|recommend|gamecenter|browser|weather|video|music|store') { "Review" } else { "" }
+            $v = New-Object System.Windows.Forms.ListViewItem($pkg)
             [void]$v.SubItems.Add($type); [void]$v.SubItems.Add($state); [void]$v.SubItems.Add($hint)
-            $v.Tag=[pscustomobject]@{Package=$pkg;Type=$type;State=$state}
+            $v.Tag = [pscustomobject]@{Package=$pkg;Type=$type;State=$state}
             [void]$script:Packages.Items.Add($v)
         }
-        $script:Status.Text="Package scan complete. Nothing changed automatically."
-    } catch { $script:Status.Text=$_.Exception.Message; Info "ADB scan" $_.Exception.Message }
+        $script:Status.Text = "$($all.Count) packages loaded from instance $idx. Nothing changed automatically."
+    } catch {
+        $script:Status.Text = "Package scan failed: $($_.Exception.Message)"
+        Info "ADB package scan failed" $_.Exception.Message
+    }
 }
 function Disable-Packages {
-    $idx=$script:Target.SelectedIndex
+    $idx=Get-TargetInstanceIndex
     $selected=@($script:Packages.SelectedItems | ForEach-Object {$_.Tag} | Where-Object {$_.Type -eq "System" -and $_.State -eq "Enabled"})
     if ($idx -lt 0 -or $selected.Count -eq 0) { Info "LD9 Lite" "Select enabled System packages only."; return }
     $names=@($selected | ForEach-Object {$_.Package})
