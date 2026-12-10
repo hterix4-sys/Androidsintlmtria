@@ -36,9 +36,9 @@ function Find-Console {
     foreach ($p in $paths) { if ($p -and (Test-Path -LiteralPath $p -PathType Leaf)) { return $p } }
     return $null
 }
-function Run-LD([string[]]$Args) {
+function Run-LD([string[]]$Arguments) {
     if (-not $script:Console) { throw "ldconsole.exe not found." }
-    $out = @(& $script:Console @Args 2>&1)
+    $out = @(& $script:Console @Arguments 2>&1)
     [pscustomobject]@{ Code=$LASTEXITCODE; Text=($out -join [Environment]::NewLine) }
 }
 function Android([int]$Index,[string]$Cmd) {
