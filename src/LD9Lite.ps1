@@ -11,6 +11,15 @@ try {
     Write-Error "No se pudo cargar Windows Forms. Ejecuta este programa en Windows."
     exit 1
 }
+function Get-SafePropertyValue {
+    param(
+        [Parameter(Mandatory=$true)]$Object,
+        [Parameter(Mandatory=$true)][string]$Name
+    )
+    $property = $Object.PSObject.Properties | Where-Object { $_.Name -eq $Name } | Select-Object -First 1
+    if ($null -ne $property) { return $property.Value }
+    return $null
+}
 function Find-LDConsole {
     $candidates = New-Object System.Collections.Generic.List[string]
     $registryPaths = @(
@@ -19,15 +28,18 @@ function Find-LDConsole {
         "HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*"
     )
     foreach ($key in $registryPaths) {
-        foreach ($entry in (Get-ItemProperty -Path $key -ErrorAction SilentlyContinue)) {
-            $displayName = if ($entry.PSObject.Properties["DisplayName"]) { [string]$entry.DisplayName } else { "" }
+        $entries = @(Get-ItemProperty -Path $key -ErrorAction SilentlyContinue)
+        foreach ($entry in $entries) {
+            $displayName = [string](Get-SafePropertyValue -Object $entry -Name "DisplayName")
             if ($displayName -match "LDPlayer|LD Player") {
-                if ($entry.InstallLocation) {
-                    $candidates.Add((Join-Path $entry.InstallLocation "ldconsole.exe"))
-                    $candidates.Add((Join-Path $entry.InstallLocation "dnconsole.exe"))
+                $installLocation = [string](Get-SafePropertyValue -Object $entry -Name "InstallLocation")
+                if ($installLocation) {
+                    $candidates.Add((Join-Path $installLocation "ldconsole.exe"))
+                    $candidates.Add((Join-Path $installLocation "dnconsole.exe"))
                 }
-                if ($entry.DisplayIcon) {
-                    $iconPath = ($entry.DisplayIcon -replace ',\d+$','').Trim('"')
+                $displayIcon = [string](Get-SafePropertyValue -Object $entry -Name "DisplayIcon")
+                if ($displayIcon) {
+                    $iconPath = ($displayIcon -replace ',\d+$','').Trim('"')
                     if (Test-Path -LiteralPath $iconPath) {
                         $folder = Split-Path $iconPath
                         $candidates.Add((Join-Path $folder "ldconsole.exe"))
