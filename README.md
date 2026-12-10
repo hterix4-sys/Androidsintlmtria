@@ -1,33 +1,35 @@
 # LD9 Lite
 
-Herramienta comunitaria para diagnosticar y optimizar instalaciones oficiales de LDPlayer 9 en Windows.
+Administrador ligero para instalaciones oficiales de **LDPlayer 9** en Windows.
 
-## Objetivos
-- Reducir consumo innecesario del equipo anfitrión.
-- Facilitar configuraciones consistentes para varias instancias.
-- Perfil inicial objetivo por instancia: **2 núcleos de CPU y 3 GB de RAM**.
-- Mantener intactos el motor Android, Google Play, ADB y los componentes necesarios.
-- No redistribuir ni modificar binarios propietarios de LDPlayer.
+## Funciones actuales
+- Detecta la ruta de ldconsole.exe mediante el registro y rutas habituales.
+- Lista instancias existentes con indice, nombre, estado y PID.
+- Permite iniciar y cerrar varias instancias seleccionadas.
+- Aplica un perfil de **2 nucleos** y una memoria elegida a varias instancias.
+- Incluye registro de errores visible y confirmacion antes de aplicar cambios.
 
-## Estado
-**Fase inicial:** estructura del proyecto y diagnóstico de solo lectura. Las optimizaciones se añadirán gradualmente, con vista previa, registro de cambios y restauración cuando corresponda.
+## Perfil de memoria de 3 GB: advertencia de compatibilidad
+La interfaz incluye 3072 MB como opcion experimental porque es el objetivo del proyecto. Sin embargo, la documentacion publica de la linea de comandos de LDPlayer enumera valores como 2048 y 4096 MB, pero no 3072 MB. Por tanto, algunas versiones pueden rechazarlo o ignorarlo. Si ocurre, usa 2048 o 4096 MB, o configura 3 GB manualmente desde la interfaz de LDPlayer si tu version lo permite.
 
-## Uso
-1. Descarga el repositorio.
-2. Abre PowerShell.
-3. Ejecuta:
-```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\src\LD9Lite.ps1
-```
-El diagnóstico no cambia la configuración del sistema.
+Referencia oficial: https://www.ldplayer.net/support/introduction-to-ldplayer-command-line-interface.html
 
-## Seguridad
-LD9 Lite no desinstala componentes ni desactiva servicios de Windows indiscriminadamente. Cada cambio futuro identificará qué modifica y permitirá revisarlo antes de aplicarlo.
+## Ejecutar
+1. Instala LDPlayer 9 desde su pagina oficial.
+2. Descarga este repositorio como ZIP y extraelo.
+3. Ejecuta **Iniciar-LD9-Lite.bat**.
+4. Selecciona una o varias instancias en la lista.
+5. Elige memoria y pulsa **Aplicar a seleccionadas**.
 
-## Requisitos
-- Windows 10 u 11 de 64 bits.
-- PowerShell 5.1 o posterior.
-- Instalación oficial de LDPlayer 9 para funciones específicas del emulador.
+No requiere instalar librerias adicionales. Usa Windows PowerShell 5.1 y Windows Forms.
 
-## Aviso
-Proyecto independiente y no afiliado a LDPlayer. LDPlayer es propiedad de sus respectivos titulares.
+## Seguridad y limites
+- No desinstala LDPlayer ni altera sus binarios.
+- No desactiva servicios de Windows ni elimina telemetria de forma indiscriminada.
+- No borra datos ni instancias.
+- Cerrar una instancia puede interrumpir una tarea activa; por eso solicita confirmacion.
+- Los cambios de CPU/RAM se envian a la herramienta oficial ldconsole.exe; comprueba el resultado en la configuracion del emulador y reinicia la instancia si es necesario.
+- Un proceso del emulador puede consumir mas RAM que la asignada a Android: 3 GB por instancia no equivale al consumo total de Windows.
+
+## Proyecto independiente
+LD9 Lite no esta afiliado a LDPlayer. No incluye ni redistribuye componentes propietarios.
