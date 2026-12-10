@@ -1,0 +1,11 @@
+dist/
+build/
+*.exe
+*.msi
+reports/
+*.log
+*.tmp
+.vs/
+.vscode/
+.DS_Store
+Thumbs.db
